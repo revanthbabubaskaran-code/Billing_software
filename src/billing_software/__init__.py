@@ -475,13 +475,17 @@ def make_pdf(path, invoice, company, logo_path=None, cancelled=False):
     reserve_width = content_width/2
     left_details = []
     if any(bank.get(key) for key in ("name", "account", "ifsc", "branch")):
-        bank_rows = [
-            [Paragraph("<b>Bank name:</b> " + safe(bank.get("name") or "-Nil-"), styles["InvoiceSmall"]), Paragraph("<b>Account no.:</b> " + safe(bank.get("account") or "-Nil-"), styles["InvoiceSmall"])],
-            [Paragraph("<b>IFSC code:</b> " + safe(bank.get("ifsc") or "-Nil-"), styles["InvoiceSmall"]), Paragraph("<b>Branch:</b> " + safe(bank.get("branch") or "-Nil-"), styles["InvoiceSmall"])],
-        ]
-        bank_table = Table(bank_rows, colWidths=[content_width/2,content_width/2])
-        bank_table.setStyle(TableStyle([("BOX",(0,0),(-1,-1),.45,colors.black),("INNERGRID",(0,0),(-1,-1),.35,colors.black),("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(-1,-1),3),("RIGHTPADDING",(0,0),(-1,-1),3),("TOPPADDING",(0,0),(-1,-1),3),("BOTTOMPADDING",(0,0),(-1,-1),3)]))
-        story += [Spacer(1,2*mm), Paragraph("Bank Details", styles["InvoiceBankTitle"]), bank_table, Spacer(1,2*mm)]
+        bank_name = bank.get("name") or "-Nil-"
+        bank_account = bank.get("account") or "-Nil-"
+        bank_ifsc = bank.get("ifsc") or "-Nil-"
+        bank_branch = bank.get("branch") or "-Nil-"
+        bank_plain = f"Bank Details | Bank name: {bank_name} | Account number: {bank_account} | IFSC code: {bank_ifsc} | Branch: {bank_branch}"
+        compact_bank_font = min(8, max(5.5, 8 * (content_width-14) / max(1, len(bank_plain)*4)))
+        bank_line = "<b>Bank&nbsp;Details</b>&nbsp;|&nbsp;<b>Bank&nbsp;name:</b>&nbsp;" + safe(bank_name).replace(" ", "&nbsp;") + "&nbsp;|&nbsp;<b>Account&nbsp;number:</b>&nbsp;" + safe(bank_account).replace(" ", "&nbsp;") + "&nbsp;|&nbsp;<b>IFSC&nbsp;code:</b>&nbsp;" + safe(bank_ifsc).replace(" ", "&nbsp;") + "&nbsp;|&nbsp;<b>Branch:</b>&nbsp;" + safe(bank_branch).replace(" ", "&nbsp;")
+        bank_line_style = ParagraphStyle(name="InvoiceBankLine", parent=styles["InvoiceSmall"], fontSize=compact_bank_font, leading=compact_bank_font+1)
+        bank_table = Table([[Paragraph(bank_line, bank_line_style)]], colWidths=[content_width])
+        bank_table.setStyle(TableStyle([("BOX",(0,0),(-1,-1),.55,colors.black),("VALIGN",(0,0),(-1,-1),"MIDDLE"),("LEFTPADDING",(0,0),(-1,-1),5),("RIGHTPADDING",(0,0),(-1,-1),5),("TOPPADDING",(0,0),(-1,-1),4),("BOTTOMPADDING",(0,0),(-1,-1),4)]))
+        story += [Spacer(1,2*mm), bank_table, Spacer(1,2*mm)]
     if invoice.get("terms"):
         left_details.append(Paragraph("<b>Terms &amp; Conditions</b><br/>" + safe(invoice.get("terms")).replace("\n", "<br/>"), styles["InvoiceSmall"]))
     signing_name = safe(company.get("name") or "")
