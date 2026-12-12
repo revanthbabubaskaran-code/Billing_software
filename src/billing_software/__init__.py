@@ -457,7 +457,7 @@ def make_pdf(path, invoice, company, logo_path=None, cancelled=False):
     story += [item_table, Spacer(1, 2*mm)]
     totals = invoice["totals"]
     groups = []
-    for rate in sorted({item["gst"] for item in invoice["items"]}):
+    for rate in sorted({item["gst"] for item in invoice["items"]}, reverse=True):
         group = [item for item in invoice["items"] if item["gst"] == rate]
         taxable = sum(item["taxable"] for item in group)
         if invoice["tax_type"] == "intra":
@@ -467,14 +467,17 @@ def make_pdf(path, invoice, company, logo_path=None, cancelled=False):
         groups.append([f"{rate:g}%", f"{taxable:,.2f}", *tax_rows, "", f"{taxable + sum(item['tax'] for item in group):,.2f}"])
     if invoice["tax_type"] == "intra":
         tax_header = ["Tax Rate", "Taxable Amt.", "CGST Amt.", "SGST Amt.", "Round off", "Total"]
-        tax_total = ["Total", f"{totals['taxable']:,.2f}", f"{totals['cgst']:,.2f}", f"{totals['sgst']:,.2f}", f"{totals['roundoff']:,.2f}", f"{totals['total']:,.2f}"]
+        roundoff_row = ["Round off", "", "", "", f"{totals['roundoff']:,.2f}", ""]
+        tax_total = ["Total", f"{totals['taxable']:,.2f}", f"{totals['cgst']:,.2f}", f"{totals['sgst']:,.2f}", "", f"{totals['total']:,.2f}"]
         tax_widths = [20*mm, 37*mm, 31*mm, 31*mm, 28*mm, 19*mm]
     else:
         tax_header = ["Tax Rate", "Taxable Amt.", "IGST Amt.", "Round off", "Total"]
-        tax_total = ["Total", f"{totals['taxable']:,.2f}", f"{totals['igst']:,.2f}", f"{totals['roundoff']:,.2f}", f"{totals['total']:,.2f}"]
+        roundoff_row = ["Round off", "", "", f"{totals['roundoff']:,.2f}", ""]
+        tax_total = ["Total", f"{totals['taxable']:,.2f}", f"{totals['igst']:,.2f}", "", f"{totals['total']:,.2f}"]
         tax_widths = [24*mm, 43*mm, 39*mm, 32*mm, 28*mm]
-    tax_table = Table([tax_header, *groups, tax_total], colWidths=tax_widths, hAlign="CENTER")
-    tax_style = [("TEXTCOLOR",(0,0),(-1,-1),colors.black),("FONTNAME",(0,0),(-1,0),"Helvetica-Bold"),("FONTNAME",(0,-1),(-1,-1),"Helvetica-Bold"),("FONTSIZE",(0,0),(-1,-1),8.5),("LINEBELOW",(0,0),(-1,0),.6,colors.black),("LINEABOVE",(0,-1),(-1,-1),.6,colors.black),("ALIGN",(0,0),(-1,-1),"CENTER"),("ALIGN",(1,1),(-1,-1),"RIGHT"),("TOPPADDING",(0,0),(-1,-1),3),("BOTTOMPADDING",(0,0),(-1,-1),3)]
+    tax_table = Table([tax_header, *groups, roundoff_row, tax_total], colWidths=tax_widths, hAlign="CENTER")
+    roundoff_index = len(groups) + 1
+    tax_style = [("TEXTCOLOR",(0,0),(-1,-1),colors.black),("FONTNAME",(0,0),(-1,0),"Helvetica-Bold"),("FONTNAME",(0,-1),(-1,-1),"Helvetica-Bold"),("FONTSIZE",(0,0),(-1,-1),8.5),("LINEBELOW",(0,0),(-1,0),.6,colors.black),("LINEABOVE",(0,-1),(-1,-1),.6,colors.black),("ALIGN",(0,0),(-1,-1),"CENTER"),("ALIGN",(1,1),(-1,-1),"RIGHT"),("TOPPADDING",(0,0),(-1,-1),3),("BOTTOMPADDING",(0,0),(-1,-1),3),("FONTNAME",(0,roundoff_index),(-1,roundoff_index),"Helvetica-Bold")]
     tax_table.setStyle(TableStyle(tax_style))
     grand = Table([[Paragraph("Grand total:", styles["InvoiceGrand"]), Paragraph(f"Rs. {totals['total']:,.2f}", styles["InvoiceGrand"])]], colWidths=[content_width-54*mm,54*mm], hAlign="RIGHT")
     grand.setStyle(TableStyle([("LINEABOVE",(0,0),(-1,0),.6,colors.black),("VALIGN",(0,0),(-1,-1),"MIDDLE"),("TOPPADDING",(0,0),(-1,-1),5),("BOTTOMPADDING",(0,0),(-1,-1),3)]))
