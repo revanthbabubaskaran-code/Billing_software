@@ -299,6 +299,7 @@ def invoice_address(details):
 
 def make_pdf(path, invoice, company, logo_path=None, cancelled=False):
     template = company.get("invoice_template", "clean")
+    sample_template = template == "sankariyar_reference"
     classic_template = template == "classic_boxed"
     boxed_parties = template in ("classic_boxed", "modern_panels", "compact_ledger")
     compact_template = template == "compact_ledger"
@@ -394,6 +395,8 @@ def make_pdf(path, invoice, company, logo_path=None, cancelled=False):
     story += [contact, Spacer(1, 2*mm)]
     if company.get("header"):
         story += [Paragraph(safe(company["header"]), styles["InvoiceSmall"]), Spacer(1, 1*mm)]
+    elif sample_template:
+        story += [Paragraph("Tax Invoice", styles["InvoiceSmall"]), Spacer(1, 1*mm)]
     raw_invoice_date = invoice.get("date", "")
     try:
         invoice_date = date.fromisoformat(str(raw_invoice_date)).strftime("%d-%m-%Y")
@@ -401,7 +404,8 @@ def make_pdf(path, invoice, company, logo_path=None, cancelled=False):
         invoice_date = str(raw_invoice_date)
     reverse_charge = safe(invoice.get("reverse_charge") or "No")
     warranty = safe(invoice.get("warranty") or "-Nil-")
-    meta_left = Paragraph(f"<b>Bill No / Invoice No:</b> {safe(invoice['number'])}<br/><b>Date:</b> {safe(invoice_date)}", styles["InvoiceMeta"])
+    invoice_number_label = "Invoice No:" if sample_template else "Bill No / Invoice No:"
+    meta_left = Paragraph(f"<b>{invoice_number_label}</b> {safe(invoice['number'])}<br/><b>Date:</b> {safe(invoice_date)}", styles["InvoiceMeta"])
     meta_right = Paragraph(f"<b>Reverse Charge:</b> {reverse_charge}<br/><b>Warranty:</b> {warranty}", styles["InvoiceMetaRight"])
     meta = Table([[meta_left, meta_right]], colWidths=[content_width/2, content_width/2])
     meta_style = [("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(-1,-1),5),("RIGHTPADDING",(0,0),(-1,-1),5),("TOPPADDING",(0,0),(-1,-1),4),("BOTTOMPADDING",(0,0),(-1,-1),4)]
@@ -413,14 +417,16 @@ def make_pdf(path, invoice, company, logo_path=None, cancelled=False):
     story += [meta, Spacer(1, 1*mm)]
     customer = invoice["customer"]
     ship_to = invoice.get("ship_to", {})
-    def party_block(label, details):
+    def party_block(label, details, include_gstin=True):
         address_lines = safe(invoice_address(details) or "-Nil-").replace("\n", "<br/>")
-        lines = [Paragraph(safe(label), styles["InvoiceSmall"]), Paragraph(safe(details.get("name") or "-Nil-"), styles["InvoicePartyName"]), Paragraph(address_lines, styles["InvoiceBody"]), Paragraph("<b>GSTIN / UIN:</b> " + safe(details.get("gstin") or "-Nil-"), styles["InvoiceSmall"])]
+        lines = [Paragraph(safe(label), styles["InvoiceSmall"]), Paragraph(safe(details.get("name") or "-Nil-"), styles["InvoicePartyName"]), Paragraph(address_lines, styles["InvoiceBody"])]
+        if include_gstin:
+            lines.append(Paragraph("<b>GSTIN / UIN:</b> " + safe(details.get("gstin") or "-Nil-"), styles["InvoiceSmall"]))
         if details.get("phone"):
             lines.append(Paragraph("<b>Contact No:</b> " + safe(details["phone"]), styles["InvoiceSmall"]))
         return lines
     if boxed_parties:
-        parties = Table([[party_block("Shipped / work location:", ship_to), party_block("Billed To:", customer)]], colWidths=[content_width/2,content_width/2])
+        parties = Table([[party_block("Shipped / work location:", ship_to, False), party_block("Billed To:", customer)]], colWidths=[content_width/2,content_width/2])
         party_style = [("BOX",(0,0),(-1,-1),.55,colors.black),("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(-1,-1),6),("RIGHTPADDING",(0,0),(-1,-1),6),("TOPPADDING",(0,0),(-1,-1),5),("BOTTOMPADDING",(0,0),(-1,-1),5)]
         if classic_template or compact_template:
             party_style.append(("INNERGRID",(0,0),(-1,-1),.4,colors.black))
@@ -428,7 +434,10 @@ def make_pdf(path, invoice, company, logo_path=None, cancelled=False):
     else:
         party_gutter = 10*mm
         party_width = (content_width-party_gutter)/2
-        parties = Table([[party_block("Shipped / work location:", ship_to), "", party_block("Billed To:", customer)]], colWidths=[party_width,party_gutter,party_width])
+        if sample_template:
+            parties = Table([[party_block("Billed To:", customer), "", party_block("Shipped / work location:", ship_to, False)]], colWidths=[party_width,party_gutter,party_width])
+        else:
+            parties = Table([[party_block("Shipped / work location:", ship_to, False), "", party_block("Billed To:", customer)]], colWidths=[party_width,party_gutter,party_width])
         parties.setStyle(TableStyle([("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(-1,-1),3),("RIGHTPADDING",(0,0),(-1,-1),3),("TOPPADDING",(0,0),(-1,-1),3),("BOTTOMPADDING",(0,0),(-1,-1),3)]))
     story += [parties, Spacer(1, 2*mm)]
     item_rows = [[Paragraph("S.No", styles["InvoiceColumnHeading"]), Paragraph("Description of goods /<br/>Service charges", styles["InvoiceColumnHeading"]), Paragraph("HSN / SAC<br/>Code", styles["InvoiceColumnHeading"]), Paragraph("Qty", styles["InvoiceColumnHeading"]), Paragraph("Unit", styles["InvoiceColumnHeading"]), Paragraph("Price", styles["InvoiceColumnHeading"]), Paragraph("Amount", styles["InvoiceColumnHeading"])] ]
@@ -438,7 +447,7 @@ def make_pdf(path, invoice, company, logo_path=None, cancelled=False):
     item_widths = [12*mm, 57*mm, 23*mm, 14*mm, 13*mm, 27*mm, 30*mm]
     item_table = Table(item_rows, colWidths=item_widths, repeatRows=1)
     item_table_style = [("BACKGROUND",(0,0),(-1,0),colors.white),("TEXTCOLOR",(0,0),(-1,-1),colors.black),("FONTNAME",(0,0),(-1,0),"Helvetica-Bold"),("FONTSIZE",(0,0),(-1,-1),8),("BOX",(0,0),(-1,-1),.55,colors.black),("LINEBELOW",(0,0),(-1,0),.55,colors.black),("ALIGN",(0,1),(-1,-1),"CENTER"),("ALIGN",(1,1),(1,-1),"LEFT"),("ALIGN",(5,1),(-1,-1),"RIGHT"),("VALIGN",(0,0),(-1,-1),"MIDDLE"),("TOPPADDING",(0,0),(-1,-1),4),("BOTTOMPADDING",(0,0),(-1,-1),4)]
-    if classic_template or compact_template:
+    if classic_template or compact_template or sample_template:
         item_table_style.append(("GRID",(0,0),(-1,-1),.4,colors.black))
     else:
         item_table_style.extend(("LINEBEFORE",(column,0),(column,-1),.4,colors.black) for column in range(1,len(item_widths)))
@@ -479,13 +488,22 @@ def make_pdf(path, invoice, company, logo_path=None, cancelled=False):
         bank_account = bank.get("account") or "-Nil-"
         bank_ifsc = bank.get("ifsc") or "-Nil-"
         bank_branch = bank.get("branch") or "-Nil-"
-        bank_plain = f"Bank Details | Bank name: {bank_name} | Account number: {bank_account} | IFSC code: {bank_ifsc} | Branch: {bank_branch}"
-        compact_bank_font = min(8, max(5.5, 8 * (content_width-14) / max(1, len(bank_plain)*4)))
-        bank_line = "<b>Bank&nbsp;Details</b>&nbsp;|&nbsp;<b>Bank&nbsp;name:</b>&nbsp;" + safe(bank_name).replace(" ", "&nbsp;") + "&nbsp;|&nbsp;<b>Account&nbsp;number:</b>&nbsp;" + safe(bank_account).replace(" ", "&nbsp;") + "&nbsp;|&nbsp;<b>IFSC&nbsp;code:</b>&nbsp;" + safe(bank_ifsc).replace(" ", "&nbsp;") + "&nbsp;|&nbsp;<b>Branch:</b>&nbsp;" + safe(bank_branch).replace(" ", "&nbsp;")
-        bank_line_style = ParagraphStyle(name="InvoiceBankLine", parent=styles["InvoiceSmall"], fontSize=compact_bank_font, leading=compact_bank_font+1)
-        bank_table = Table([[Paragraph(bank_line, bank_line_style)]], colWidths=[content_width])
-        bank_table.setStyle(TableStyle([("BOX",(0,0),(-1,-1),.55,colors.black),("VALIGN",(0,0),(-1,-1),"MIDDLE"),("LEFTPADDING",(0,0),(-1,-1),5),("RIGHTPADDING",(0,0),(-1,-1),5),("TOPPADDING",(0,0),(-1,-1),4),("BOTTOMPADDING",(0,0),(-1,-1),4)]))
-        story += [Spacer(1,2*mm), bank_table, Spacer(1,2*mm)]
+        if sample_template:
+            bank_rows = [
+                [Paragraph("<b>Bank name:</b> " + safe(bank_name), styles["InvoiceSmall"]), Paragraph("<b>Account no.:</b> " + safe(bank_account), styles["InvoiceSmall"])],
+                [Paragraph("<b>IFSC code:</b> " + safe(bank_ifsc), styles["InvoiceSmall"]), Paragraph("<b>Branch:</b> " + safe(bank_branch), styles["InvoiceSmall"])],
+            ]
+            bank_table = Table(bank_rows, colWidths=[content_width/2,content_width/2])
+            bank_table.setStyle(TableStyle([("BOX",(0,0),(-1,-1),.45,colors.black),("INNERGRID",(0,0),(-1,-1),.35,colors.black),("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(-1,-1),3),("RIGHTPADDING",(0,0),(-1,-1),3),("TOPPADDING",(0,0),(-1,-1),3),("BOTTOMPADDING",(0,0),(-1,-1),3)]))
+            story += [Spacer(1,2*mm), Paragraph("Bank Details", styles["InvoiceBankTitle"]), bank_table, Spacer(1,2*mm)]
+        else:
+            bank_plain = f"Bank Details | Bank name: {bank_name} | Account number: {bank_account} | IFSC code: {bank_ifsc} | Branch: {bank_branch}"
+            compact_bank_font = min(8, max(5.5, 8 * (content_width-14) / max(1, len(bank_plain)*4)))
+            bank_line = "<b>Bank&nbsp;Details</b>&nbsp;|&nbsp;<b>Bank&nbsp;name:</b>&nbsp;" + safe(bank_name).replace(" ", "&nbsp;") + "&nbsp;|&nbsp;<b>Account&nbsp;number:</b>&nbsp;" + safe(bank_account).replace(" ", "&nbsp;") + "&nbsp;|&nbsp;<b>IFSC&nbsp;code:</b>&nbsp;" + safe(bank_ifsc).replace(" ", "&nbsp;") + "&nbsp;|&nbsp;<b>Branch:</b>&nbsp;" + safe(bank_branch).replace(" ", "&nbsp;")
+            bank_line_style = ParagraphStyle(name="InvoiceBankLine", parent=styles["InvoiceSmall"], fontSize=compact_bank_font, leading=compact_bank_font+1)
+            bank_table = Table([[Paragraph(bank_line, bank_line_style)]], colWidths=[content_width])
+            bank_table.setStyle(TableStyle([("BOX",(0,0),(-1,-1),.55,colors.black),("VALIGN",(0,0),(-1,-1),"MIDDLE"),("LEFTPADDING",(0,0),(-1,-1),5),("RIGHTPADDING",(0,0),(-1,-1),5),("TOPPADDING",(0,0),(-1,-1),4),("BOTTOMPADDING",(0,0),(-1,-1),4)]))
+            story += [Spacer(1,2*mm), bank_table, Spacer(1,2*mm)]
     if invoice.get("terms"):
         left_details.append(Paragraph("<b>Terms &amp; Conditions</b><br/>" + safe(invoice.get("terms")).replace("\n", "<br/>"), styles["InvoiceSmall"]))
     signing_name = safe(company.get("name") or "")
@@ -635,7 +653,7 @@ def setup():
         if company["invoice_format"] not in ("number", "padded3", "inv_year"):
             return render_template("setup.html", cfg=cfg, is_new=not profile_id, error="Choose a valid invoice number format.")
         company["invoice_template"] = request.form.get("invoice_template", "clean").strip()
-        if company["invoice_template"] not in ("clean", "classic_boxed", "modern_panels", "compact_ledger", "formal_header"):
+        if company["invoice_template"] not in ("clean", "classic_boxed", "modern_panels", "compact_ledger", "formal_header", "sankariyar_reference"):
             return render_template("setup.html", cfg=cfg, is_new=not profile_id, error="Choose one of the available bill templates.")
         company["billing_cycle_enabled"] = request.form.get("billing_cycle_enabled") == "on"
         if company["billing_cycle_enabled"]:
