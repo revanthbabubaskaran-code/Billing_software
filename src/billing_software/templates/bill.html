@@ -25,7 +25,7 @@
   </div>
 
   {% if invoice.company.bank and (invoice.company.bank.account or invoice.company.bank.name) %}
-  <section class="paper-bank"><strong>Bank Details</strong><div><span>Bank name: {{ invoice.company.bank.name or "—" }}</span><span>Account number: {{ invoice.company.bank.account or "—" }}</span><span>IFSC code: {{ invoice.company.bank.ifsc or "—" }}</span><span>Branch: {{ invoice.company.bank.branch or "—" }}</span></div></section>
+  <section class="paper-bank"><strong>Bank Details</strong><span>Bank name: {{ invoice.company.bank.name or "—" }}</span><i>|</i><span>Account number: {{ invoice.company.bank.account or "—" }}</span><i>|</i><span>IFSC code: {{ invoice.company.bank.ifsc or "—" }}</span><i>|</i><span>Branch: {{ invoice.company.bank.branch or "—" }}</span></section>
   {% endif %}
   <p class="paper-pos"><strong>Tax treatment:</strong> {{ 'Intra-state (CGST + SGST)' if invoice.tax_type == 'intra' else 'Inter-state (IGST)' }}</p>
   <table class="paper-table"><thead><tr><th>Description</th><th>HSN/SAC</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Taxable amount</th></tr></thead><tbody>{% for item in invoice['items'] %}<tr><td>{{ item.description }}</td><td>{{ item.hsn }}</td><td>{{ item.quantity }}</td><td>{{ item.unit }}</td><td>₹{{ '{:,.2f}'.format(item.rate) }}</td><td>₹{{ '{:,.2f}'.format(item.taxable) }}</td></tr>{% endfor %}</tbody></table>
