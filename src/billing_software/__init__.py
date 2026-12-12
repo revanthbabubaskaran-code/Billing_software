@@ -401,7 +401,7 @@ def make_pdf(path, invoice, company, logo_path=None, cancelled=False):
         invoice_date = str(raw_invoice_date)
     reverse_charge = safe(invoice.get("reverse_charge") or "No")
     warranty = safe(invoice.get("warranty") or "-Nil-")
-    meta_left = Paragraph(f"<b>Invoice No:</b> {safe(invoice['number'])}<br/><b>Date:</b> {safe(invoice_date)}", styles["InvoiceMeta"])
+    meta_left = Paragraph(f"<b>Bill No / Invoice No:</b> {safe(invoice['number'])}<br/><b>Date:</b> {safe(invoice_date)}", styles["InvoiceMeta"])
     meta_right = Paragraph(f"<b>Reverse Charge:</b> {reverse_charge}<br/><b>Warranty:</b> {warranty}", styles["InvoiceMetaRight"])
     meta = Table([[meta_left, meta_right]], colWidths=[content_width/2, content_width/2])
     meta_style = [("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(-1,-1),5),("RIGHTPADDING",(0,0),(-1,-1),5),("TOPPADDING",(0,0),(-1,-1),4),("BOTTOMPADDING",(0,0),(-1,-1),4)]
@@ -420,7 +420,7 @@ def make_pdf(path, invoice, company, logo_path=None, cancelled=False):
             lines.append(Paragraph("<b>Contact No:</b> " + safe(details["phone"]), styles["InvoiceSmall"]))
         return lines
     if boxed_parties:
-        parties = Table([[party_block("Billed To:", customer), party_block("Shipped / work location:", ship_to)]], colWidths=[content_width/2,content_width/2])
+        parties = Table([[party_block("Shipped / work location:", ship_to), party_block("Billed To:", customer)]], colWidths=[content_width/2,content_width/2])
         party_style = [("BOX",(0,0),(-1,-1),.55,colors.black),("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(-1,-1),6),("RIGHTPADDING",(0,0),(-1,-1),6),("TOPPADDING",(0,0),(-1,-1),5),("BOTTOMPADDING",(0,0),(-1,-1),5)]
         if classic_template or compact_template:
             party_style.append(("INNERGRID",(0,0),(-1,-1),.4,colors.black))
@@ -428,7 +428,7 @@ def make_pdf(path, invoice, company, logo_path=None, cancelled=False):
     else:
         party_gutter = 10*mm
         party_width = (content_width-party_gutter)/2
-        parties = Table([[party_block("Billed To:", customer), "", party_block("Shipped / work location:", ship_to)]], colWidths=[party_width,party_gutter,party_width])
+        parties = Table([[party_block("Shipped / work location:", ship_to), "", party_block("Billed To:", customer)]], colWidths=[party_width,party_gutter,party_width])
         parties.setStyle(TableStyle([("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(-1,-1),3),("RIGHTPADDING",(0,0),(-1,-1),3),("TOPPADDING",(0,0),(-1,-1),3),("BOTTOMPADDING",(0,0),(-1,-1),3)]))
     story += [parties, Spacer(1, 2*mm)]
     item_rows = [[Paragraph("S.No", styles["InvoiceColumnHeading"]), Paragraph("Description of goods /<br/>Service charges", styles["InvoiceColumnHeading"]), Paragraph("HSN / SAC<br/>Code", styles["InvoiceColumnHeading"]), Paragraph("Qty", styles["InvoiceColumnHeading"]), Paragraph("Unit", styles["InvoiceColumnHeading"]), Paragraph("Price", styles["InvoiceColumnHeading"]), Paragraph("Amount", styles["InvoiceColumnHeading"])] ]
@@ -965,6 +965,18 @@ def company_logo_record(record_id):
     if not logo or not Path(logo).is_file():
         abort(404)
     return send_file(logo)
+
+
+@app.get("/bill/record/<int:record_id>/company-signature")
+def company_signature_record(record_id):
+    with db() as con:
+        row = con.execute("SELECT company_snapshot FROM invoices WHERE id=? AND deleted=0", (record_id,)).fetchone()
+    if not row:
+        abort(404)
+    signature = json.loads(row[0]).get("signature", "")
+    if not signature or not Path(signature).is_file():
+        abort(404)
+    return send_file(signature)
 
 
 @app.get("/favicon.ico")
