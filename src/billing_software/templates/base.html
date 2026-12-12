@@ -25,4 +25,3 @@
     (()=>{const root=document.documentElement,select=document.getElementById("theme-toggle"),media=window.matchMedia("(prefers-color-scheme: dark)");let mode=root.dataset.themeMode||"auto";select.value=mode;function apply(){const dark=mode==="dark"||(mode==="auto"&&media.matches);root.dataset.themeMode=mode;root.dataset.theme=dark?"dark":"light";root.style.colorScheme=dark?"dark":"light";localStorage.setItem("ledgerline-theme-mode",mode)}select.addEventListener("change",()=>{mode=select.value;apply()});media.addEventListener("change",()=>{if(mode==="auto")apply()});apply()})();
   </script>
 </body></html>
-
