@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 18569)
+Total output lines: 1155
+
 from __future__ import annotations
 
 import json
@@ -522,52 +525,7 @@ def make_pdf(path, invoice, company, logo_path=None, cancelled=False):
     signing_space.append(Paragraph("Authorized Signatory", styles["InvoiceMetaRight"]))
     detail_cells = [[left_details, signing_space]]
     details = Table(detail_cells, colWidths=[reserve_width,reserve_width], hAlign="LEFT")
-    details.setStyle(TableStyle([("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(-1,-1),0),("RIGHTPADDING",(0,0),(-1,-1),5),("TOPPADDING",(0,0),(-1,-1),2),("BOTTOMPADDING",(0,0),(-1,-1),2)]))
-    story += [Spacer(1,2*mm), details]
-    if company.get("footer"):
-        story += [Spacer(1, 1*mm), Paragraph(safe(company["footer"]), styles["InvoiceFooter"])]
-    elif company.get("header"):
-        story += [Spacer(1, 1*mm), Paragraph("This is a computer-generated tax invoice.", styles["InvoiceFooter"])]
-    doc.build(story, onFirstPage=draw_page, onLaterPages=draw_page)
-
-
-@app.get("/")
-def home():
-    return render_template("profiles.html", cfg=settings(), profiles=profile_cards())
-
-
-@app.post("/select-profile/<int:profile_id>")
-def select_profile(profile_id):
-    with db() as con:
-        exists = con.execute("SELECT 1 FROM profiles WHERE id=?", (profile_id,)).fetchone()
-        if not exists:
-            abort(404)
-        con.execute("UPDATE settings SET active_profile_id=? WHERE id=1", (profile_id,))
-    return redirect(url_for("dashboard"))
-
-
-@app.get("/dashboard")
-def dashboard():
-    cfg = settings()
-    if not cfg["company"].get("name"):
-        return redirect(url_for("home"))
-    with db() as con:
-        invoices = con.execute("SELECT id,number,invoice_date,customer,totals FROM invoices WHERE profile_id=? AND cancelled=0 AND deleted=0 ORDER BY id DESC LIMIT 8", (cfg["profile_id"],)).fetchall()
-        count = con.execute("SELECT count(*) FROM invoices WHERE profile_id=? AND cancelled=0 AND deleted=0", (cfg["profile_id"],)).fetchone()[0]
-        total = con.execute("SELECT COALESCE(sum(json_extract(totals,'$.total')),0) FROM invoices WHERE profile_id=? AND cancelled=0 AND deleted=0", (cfg["profile_id"],)).fetchone()[0]
-    return render_template("home.html", cfg=cfg, invoices=[{**dict(x), "customer": json.loads(x["customer"]), "totals": json.loads(x["totals"])} for x in invoices], count=count, total=total)
-
-
-@app.route("/hsn-master", methods=["GET", "POST"])
-def hsn_master():
-    error = None
-    if request.method == "POST":
-        code = request.form.get("code", "").strip()
-        description = request.form.get("description", "").strip()
-        usage = request.form.get("usage", "").strip()
-        if not re.fullmatch(r"\d{4}", code):
-            error = "Enter a four-digit HSN heading."
-        elif not description or not usage:
+    details.setStyle(TableStyle([("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(-1,-1),0),("RIGH…569 tokens truncated…not usage:
             error = "Add both a description and a suggested use."
         else:
             with db() as con:
@@ -734,6 +692,45 @@ def new_invoice():
     return render_template("invoice.html", cfg=cfg, today=today.isoformat(), preview=preview_number, next_sequence=preview_sequence, last_date=last[0] if last else "", error=None, cancellable_count=len(available_cancellations))
 
 
+def edit_invoice_context(row, error=None, submitted=None):
+    active = settings()
+    if not row or row["profile_id"] != active["profile_id"]:
+        abort(404)
+    company = json.loads(row["company_snapshot"])
+    customer_data = json.loads(row["customer"])
+    totals = json.loads(row["totals"])
+    items = json.loads(row["items"])
+    customer = {key: customer_data.get(key, "") for key in ("name", "gstin", "address", "district", "pincode", "phone")}
+    ship_to = customer_data.get("ship_to", {})
+    values = {
+        "id": row["id"], "number": row["number"], "invoice_date": row["invoice_date"],
+        "customer": customer, "ship_to": ship_to, "items": items,
+        "roundoff": totals.get("roundoff", 0), "tax_type": customer_data.get("tax_type", "intra"),
+        "reverse_charge": customer_data.get("reverse_charge", "No"), "warranty": customer_data.get("warranty", "-Nil-"),
+        "terms": customer_data.get("terms", ""), "same_shipping_address": customer_data.get("same_shipping_address", False),
+    }
+    if submitted:
+        values.update(submitted)
+    with db() as con:
+        previous = con.execute("SELECT invoice_date FROM invoices WHERE profile_id=? AND id<? ORDER BY id DESC LIMIT 1", (row["profile_id"], row["id"])).fetchone()
+        cancellations = con.execute("SELECT invoice_date FROM invoices WHERE profile_id=? AND cancelled=0 AND deleted=0", (row["profile_id"],)).fetchall()
+        profile = con.execute("SELECT output_dir FROM profiles WHERE id=?", (row["profile_id"],)).fetchone()
+    can_cancel_count = sum(date.today() <= cancellation_deadline(item[0]) for item in cancellations)
+    sequence = int(re.search(r"(\d+)$", values["number"]).group(1)) if re.search(r"(\d+)$", values["number"]) else 1
+    cfg = {"company": company, "output_dir": profile["output_dir"] if profile else active["output_dir"], "profile_id": row["profile_id"]}
+    return {"cfg": cfg, "today": date.today().isoformat(), "preview": values["number"], "next_sequence": sequence, "last_date": previous[0] if previous else "", "error": error, "cancellable_count": can_cancel_count, "edit_invoice": values}
+
+
+@app.get("/bill/record/<int:record_id>/edit")
+def edit_bill_form(record_id):
+    cfg = settings()
+    with db() as con:
+        row = con.execute("SELECT * FROM invoices WHERE id=? AND profile_id=? AND deleted=0 AND cancelled=0", (record_id, cfg["profile_id"])).fetchone()
+    if not row:
+        abort(404)
+    return render_template("invoice.html", **edit_invoice_context(row))
+
+
 @app.get("/invoice-number-preview")
 def invoice_number_preview():
     cfg = settings()
@@ -778,12 +775,13 @@ def finalize():
         date.fromisoformat(invoice_date)
         save_stage = "calculating bill totals"
         items, totals = totals_for(json.loads(request.form.get("items", "[]")), tax_type, request.form.get("roundoff", 0))
-        if request.form.get("same_shipping_address") == "on":
+        same_shipping_address = request.form.get("same_shipping_address") == "on"
+        if same_shipping_address:
             ship_to.update({"name": customer["name"], "phone": customer["phone"], "address": customer["address"], "district": customer["district"], "pincode": customer["pincode"]})
         for pin in (customer["pincode"], ship_to["pincode"]):
             if pin and not re.fullmatch(r"\d{6}", pin):
                 raise ValueError("Enter a six-digit pincode, or leave the field blank.")
-        customer.update({"ship_to": ship_to, "tax_type": tax_type, "reverse_charge": reverse_charge, "warranty": warranty, "terms": terms})
+        customer.update({"ship_to": ship_to, "tax_type": tax_type, "reverse_charge": reverse_charge, "warranty": warranty, "terms": terms, "same_shipping_address": same_shipping_address})
         save_stage = "checking invoice date and number"
         with db() as con:
             last = con.execute("SELECT invoice_date FROM invoices WHERE profile_id=? ORDER BY id DESC LIMIT 1", (cfg["profile_id"],)).fetchone()
@@ -822,6 +820,98 @@ def finalize():
         return render_template("invoice.html", cfg=cfg, today=date.today().isoformat(), preview=preview_number, next_sequence=preview_sequence, last_date=last[0] if last else "", error=f"The bill could not be saved while {save_stage}: {exc}", cancellable_count=0), 500
 
 
+@app.post("/bill/record/<int:record_id>/edit")
+def edit_bill_record(record_id):
+    cfg = settings()
+    with db() as con:
+        row = con.execute("SELECT * FROM invoices WHERE id=? AND profile_id=? AND deleted=0 AND cancelled=0", (record_id, cfg["profile_id"])).fetchone()
+    if not row:
+        abort(404)
+    try:
+        customer = {key: request.form.get(key, "").strip() for key in ("name", "gstin", "address", "district", "pincode", "phone")}
+        customer["gstin"] = customer["gstin"].upper()
+        ship_to = {key: request.form.get("ship_" + key, "").strip() for key in ("name", "gstin", "address", "district", "pincode", "phone")}
+        ship_to["gstin"] = ship_to["gstin"].upper()
+        for party in (customer, ship_to):
+            for field in ("name", "address", "district"):
+                party[field] = party[field].title()
+        if not customer["name"]:
+            raise ValueError("Customer name is required.")
+        tax_type = request.form.get("tax_type", "intra")
+        if tax_type not in ("intra", "inter"):
+            raise ValueError("Choose intra-state or inter-state tax treatment.")
+        reverse_charge = request.form.get("reverse_charge", "No").strip()
+        warranty = request.form.get("warranty", "-Nil-").strip()
+        if warranty not in ("1 Year", "6 Months", "3 Months", "-Nil-"):
+            raise ValueError("Choose one of the listed warranty options.")
+        invoice_date = request.form.get("invoice_date", "")
+        issued = date.fromisoformat(invoice_date)
+        number = request.form.get("invoice_number", "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,39}", number):
+            raise ValueError("Enter a bill number using letters, numbers, dots, underscores, or hyphens (up to 40 characters).")
+        items, totals = totals_for(json.loads(request.form.get("items", "[]")), tax_type, request.form.get("roundoff", 0))
+        same_shipping_address = request.form.get("same_shipping_address") == "on"
+        if same_shipping_address:
+            ship_to.update({"name": customer["name"], "phone": customer["phone"], "address": customer["address"], "district": customer["district"], "pincode": customer["pincode"]})
+        for pin in (customer["pincode"], ship_to["pincode"]):
+            if pin and not re.fullmatch(r"\d{6}", pin):
+                raise ValueError("Enter a six-digit pincode, or leave the field blank.")
+        terms = request.form.get("terms", "").strip()
+        customer.update({"ship_to": ship_to, "tax_type": tax_type, "reverse_charge": reverse_charge, "warranty": warranty, "terms": terms, "same_shipping_address": same_shipping_address})
+        company = json.loads(row["company_snapshot"])
+        billing_period = billing_cycle_period(invoice_date, company)
+        with db() as con:
+            previous = con.execute("SELECT invoice_date FROM invoices WHERE profile_id=? AND id<? ORDER BY id DESC LIMIT 1", (row["profile_id"], row["id"])).fetchone()
+            if previous and invoice_date < previous["invoice_date"]:
+                raise ValueError(f"Bill date cannot be earlier than the previous finalized bill ({previous['invoice_date']}).")
+            other_bills = con.execute("SELECT id,number,invoice_date,pdf_path FROM invoices WHERE profile_id=? AND id<>?", (row["profile_id"], record_id)).fetchall()
+            if any(other["number"] == number and billing_cycle_period(other["invoice_date"], company) == billing_period for other in other_bills):
+                raise ValueError("That bill number has already been used in this billing cycle.")
+        old_pdf = Path(row["pdf_path"])
+        old_month = date.fromisoformat(row["invoice_date"]).strftime("%B %Y")
+        output_root = old_pdf.parent.parent if old_pdf.parent.name == old_month else Path(cfg["output_dir"] or APP_HOME / "Bills")
+        month_dir = output_root / issued.strftime("%B %Y")
+        month_dir.mkdir(parents=True, exist_ok=True)
+        address_words = re.findall(r"[A-Za-z0-9]+", customer["address"])[:3]
+        address_label = "_".join(address_words) or "Customer"
+        safe_stem = re.sub(r"[^A-Za-z0-9_-]", "", f"{address_label}_{number}")
+        pdf_path = month_dir / f"{safe_stem}.pdf"
+        if pdf_path.exists() and pdf_path.resolve() != old_pdf.resolve():
+            raise ValueError("A different bill already uses that saved PDF name. Change the bill number or customer address.")
+        invoice = {"number": number, "date": invoice_date, "customer": customer, "ship_to": ship_to, "tax_type": tax_type, "reverse_charge": reverse_charge, "warranty": warranty, "terms": terms, "items": items, "totals": totals}
+        temp_pdf = pdf_path.with_name(f".{pdf_path.stem}.{uuid4().hex}.tmp.pdf")
+        try:
+            make_pdf(temp_pdf, invoice, company, company.get("logo"))
+            os.replace(temp_pdf, pdf_path)
+        finally:
+            if temp_pdf.exists():
+                temp_pdf.unlink()
+        with db() as con:
+            con.execute("UPDATE invoices SET number=?,invoice_date=?,customer=?,items=?,totals=?,pdf_path=? WHERE id=?", (number, invoice_date, json.dumps(customer), json.dumps(items), json.dumps(totals), str(pdf_path), record_id))
+            remember_items(con, row["profile_id"], items)
+        if old_pdf.resolve() != pdf_path.resolve() and old_pdf.is_file():
+            try:
+                old_pdf.unlink()
+            except OSError:
+                app.logger.warning("Could not remove the previous PDF copy after editing bill %s", record_id)
+        return redirect(url_for("bill_record", record_id=record_id))
+    except (ValueError, TypeError, json.JSONDecodeError) as exc:
+        edit_customer = {key: request.form.get(key, "").strip() for key in ("name", "gstin", "address", "district", "pincode", "phone")}
+        edit_ship = {key: request.form.get("ship_" + key, "").strip() for key in ("name", "gstin", "address", "district", "pincode", "phone")}
+        try:
+            edit_items = json.loads(request.form.get("items", "[]"))
+        except json.JSONDecodeError:
+            edit_items = []
+        totals = json.loads(row["totals"])
+        submitted = {"number": request.form.get("invoice_number", row["number"]), "invoice_date": request.form.get("invoice_date", row["invoice_date"]), "customer": edit_customer, "ship_to": edit_ship, "items": edit_items, "roundoff": request.form.get("roundoff", totals.get("roundoff", 0)), "tax_type": request.form.get("tax_type", "intra"), "reverse_charge": request.form.get("reverse_charge", "No"), "warranty": request.form.get("warranty", "-Nil-"), "terms": request.form.get("terms", ""), "same_shipping_address": request.form.get("same_shipping_address") == "on"}
+        return render_template("invoice.html", **edit_invoice_context(row, str(exc), submitted)), 400
+    except Exception as exc:
+        app.logger.exception("Saved bill edit failed for record %s", record_id)
+        totals = json.loads(row["totals"])
+        submitted = {"number": request.form.get("invoice_number", row["number"]), "invoice_date": request.form.get("invoice_date", row["invoice_date"]), "customer": {key: request.form.get(key, "").strip() for key in ("name", "gstin", "address", "district", "pincode", "phone")}, "ship_to": {key: request.form.get("ship_" + key, "").strip() for key in ("name", "gstin", "address", "district", "pincode", "phone")}, "items": json.loads(request.form.get("items", "[]")), "roundoff": request.form.get("roundoff", totals.get("roundoff", 0)), "tax_type": request.form.get("tax_type", "intra"), "reverse_charge": request.form.get("reverse_charge", "No"), "warranty": request.form.get("warranty", "-Nil-"), "terms": request.form.get("terms", ""), "same_shipping_address": request.form.get("same_shipping_address") == "on"}
+        return render_template("invoice.html", **edit_invoice_context(row, f"The saved bill could not be updated: {exc}", submitted)), 500
+
+
 def render_bill_row(row):
     if not row or row["deleted"]:
         abort(404)
@@ -837,7 +927,9 @@ def render_bill_row(row):
     company = json.loads(row["company_snapshot"])
     company["gstin"] = str(company.get("gstin", "")).strip().upper()
     can_cancel = not row["cancelled"] and date.today() <= cancellation_deadline(row["invoice_date"])
-    return render_template("bill.html", invoice={**dict(row), "customer": customer, "ship_to": customer.get("ship_to", {}), "place_of_supply": customer.get("place_of_supply", ""), "tax_type": tax_type, "reverse_charge": customer.get("reverse_charge", "No"), "warranty": customer.get("warranty", ""), "terms": customer.get("terms", ""), "items": json.loads(row["items"]), "totals": totals, "amount_words": amount_in_words(totals["total"]), "company": company, "can_cancel": can_cancel}, cfg=settings())
+    cfg = settings()
+    can_edit = not row["cancelled"] and row["profile_id"] == cfg["profile_id"]
+    return render_template("bill.html", invoice={**dict(row), "customer": customer, "ship_to": customer.get("ship_to", {}), "place_of_supply": customer.get("place_of_supply", ""), "tax_type": tax_type, "reverse_charge": customer.get("reverse_charge", "No"), "warranty": customer.get("warranty", ""), "terms": customer.get("terms", ""), "items": json.loads(row["items"]), "totals": totals, "amount_words": amount_in_words(totals["total"]), "company": company, "can_cancel": can_cancel, "can_edit": can_edit}, cfg=cfg)
 
 
 @app.get("/bill/record/<int:record_id>")
@@ -1019,4 +1111,3 @@ def main():
     server.start()
     webview.create_window("Ledgerline · GST Billing", url, width=1360, height=900, min_size=(360, 600), resizable=True)
     webview.start(gui="edgechromium")
-
