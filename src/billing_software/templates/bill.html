@@ -11,21 +11,39 @@
 <article class="paper template-{{ invoice.company.get('invoice_template','clean') }}" data-template="{{ invoice.company.get('invoice_template','clean') }}">
   {% if invoice.company.logo %}<img class="paper-watermark" src="{{ url_for('company_logo_record', record_id=invoice.id) }}" alt="">{% endif %}
   {% if invoice.cancelled %}<div class="paper-cancelled-stamp">CANCELLED</div>{% endif %}
+  {% if invoice.company.get('invoice_template') == 'sankariyar_reference' %}
+  <div class="paper-head sample-head">
+    {% if invoice.company.logo %}<img class="paper-logo" src="{{ url_for('company_logo_record', record_id=invoice.id) }}" alt="Company logo">{% endif %}
+    <div class="paper-head-title"><h1>{{ invoice.company.name }}</h1><div class="paper-muted">{{ invoice.company.address }}</div></div>
+    <div class="paper-meta"><span>Original Copy</span></div>
+  </div>
+  <div class="sample-invoice-meta"><strong>Tax Invoice</strong><div><span><b>Invoice No:</b> {{ invoice.number }}<br><b>Date:</b> {{ invoice.invoice_date[8:10] }}-{{ invoice.invoice_date[5:7] }}-{{ invoice.invoice_date[:4] }}</span><span><b>Reverse Charge:</b> {{ invoice.reverse_charge or 'No' }}<br><b>Warranty:</b> {{ invoice.warranty or '-Nil-' }}</span></div></div>
+  {% else %}
   <div class="paper-head">
     {% if invoice.company.logo %}<img class="paper-logo" src="{{ url_for('company_logo_record', record_id=invoice.id) }}" alt="Company logo">{% endif %}
     <div class="paper-head-title"><h1>TAX INVOICE</h1><div class="paper-muted">{{ invoice.company.header }}</div></div>
-    <div class="paper-meta"><span><strong>Bill No / Invoice No:</strong> {{ invoice.number }}</span><span><strong>Date:</strong> {{ invoice.invoice_date[8:10] }}-{{ invoice.invoice_date[5:7] }}-{{ invoice.invoice_date[:4] }}</span><span>Reverse charge: {{ invoice.reverse_charge or 'No' }}</span></div>
+    <div class="paper-meta"><span><strong>{{ 'Invoice No:' if invoice.company.get('invoice_template') == 'sankariyar_reference' else 'Bill No / Invoice No:' }}</strong> {{ invoice.number }}</span><span><strong>Date:</strong> {{ invoice.invoice_date[8:10] }}-{{ invoice.invoice_date[5:7] }}-{{ invoice.invoice_date[:4] }}</span><span>Reverse charge: {{ invoice.reverse_charge or 'No' }}</span></div>
   </div>
   <div class="paper-company-identity"><h2>{{ invoice.company.name }}</h2><p>{{ invoice.company.address }}</p></div>
+  {% endif %}
   <div class="paper-company-contact"><span><strong>Cell No.</strong> {{ invoice.company.phone or "—" }}</span><i aria-hidden="true">|</i><span><strong>Email Id:</strong> {{ invoice.company.email or "—" }}</span><i aria-hidden="true">|</i><span><strong>GSTIN:</strong> {{ invoice.company.gstin or "—" }}</span></div>
 
   <div class="paper-parties">
-    <section class="paper-party paper-shipping"><small>SHIPPED / WORK LOCATION</small><h2>{{ invoice.ship_to.name or invoice.customer.name }}</h2><p>{{ invoice.ship_to.gstin or "-Nil-" }}<br>{{ invoice.ship_to.address or invoice.customer.address or "-Nil-" }}{% if invoice.ship_to.district or invoice.customer.district %}<br>{{ invoice.ship_to.district or invoice.customer.district }}{% endif %}{% if invoice.ship_to.pincode or invoice.customer.pincode %}<br>PIN: {{ invoice.ship_to.pincode or invoice.customer.pincode }}{% endif %}{% if invoice.ship_to.phone or invoice.customer.phone %}<br>Contact: {{ invoice.ship_to.phone or invoice.customer.phone }}{% endif %}</p></section>
+    {% if invoice.company.get('invoice_template') == 'sankariyar_reference' %}
+    <section class="paper-party paper-billing"><small>BILLED TO</small><h2>{{ invoice.customer.name }}</h2><p>{{ invoice.customer.address or "-Nil-" }}{% if invoice.customer.district %}<br>{{ invoice.customer.district }}{% endif %}{% if invoice.customer.pincode %}<br>PIN: {{ invoice.customer.pincode }}{% endif %}{% if invoice.customer.phone %}<br>Contact: {{ invoice.customer.phone }}{% endif %}<br>GSTIN / UIN: {{ invoice.customer.gstin or "-Nil-" }}</p></section>
+    <section class="paper-party paper-shipping"><small>SHIPPED / WORK LOCATION</small><h2>{{ invoice.ship_to.name or invoice.customer.name }}</h2><p>{{ invoice.ship_to.address or invoice.customer.address or "-Nil-" }}{% if invoice.ship_to.district or invoice.customer.district %}<br>{{ invoice.ship_to.district or invoice.customer.district }}{% endif %}{% if invoice.ship_to.pincode or invoice.customer.pincode %}<br>PIN: {{ invoice.ship_to.pincode or invoice.customer.pincode }}{% endif %}{% if invoice.ship_to.phone or invoice.customer.phone %}<br>Contact: {{ invoice.ship_to.phone or invoice.customer.phone }}{% endif %}</p></section>
+    {% else %}
+    <section class="paper-party paper-shipping"><small>SHIPPED / WORK LOCATION</small><h2>{{ invoice.ship_to.name or invoice.customer.name }}</h2><p>{{ invoice.ship_to.address or invoice.customer.address or "-Nil-" }}{% if invoice.ship_to.district or invoice.customer.district %}<br>{{ invoice.ship_to.district or invoice.customer.district }}{% endif %}{% if invoice.ship_to.pincode or invoice.customer.pincode %}<br>PIN: {{ invoice.ship_to.pincode or invoice.customer.pincode }}{% endif %}{% if invoice.ship_to.phone or invoice.customer.phone %}<br>Contact: {{ invoice.ship_to.phone or invoice.customer.phone }}{% endif %}</p></section>
     <section class="paper-party paper-billing"><small>BILLED TO</small><h2>{{ invoice.customer.name }}</h2><p>{{ invoice.customer.address or "-Nil-" }}{% if invoice.customer.district %}<br>{{ invoice.customer.district }}{% endif %}{% if invoice.customer.pincode %}<br>PIN: {{ invoice.customer.pincode }}{% endif %}{% if invoice.customer.phone %}<br>Contact: {{ invoice.customer.phone }}{% endif %}<br>{{ invoice.customer.gstin or "-Nil-" }}</p></section>
+    {% endif %}
   </div>
 
   {% if invoice.company.bank and (invoice.company.bank.account or invoice.company.bank.name) %}
+  {% if invoice.company.get('invoice_template') == 'sankariyar_reference' %}
+  <div class="paper-bank-sample"><strong>Bank Details</strong><div><span>Bank name: {{ invoice.company.bank.name or "—" }}</span><span>Account no.: {{ invoice.company.bank.account or "—" }}</span><span>IFSC code: {{ invoice.company.bank.ifsc or "—" }}</span><span>Branch: {{ invoice.company.bank.branch or "—" }}</span></div></div>
+  {% else %}
   <section class="paper-bank"><strong>Bank Details</strong><span>Bank name: {{ invoice.company.bank.name or "—" }}</span><i>|</i><span>Account number: {{ invoice.company.bank.account or "—" }}</span><i>|</i><span>IFSC code: {{ invoice.company.bank.ifsc or "—" }}</span><i>|</i><span>Branch: {{ invoice.company.bank.branch or "—" }}</span></section>
+  {% endif %}
   {% endif %}
   <p class="paper-pos"><strong>Tax treatment:</strong> {{ 'Intra-state (CGST + SGST)' if invoice.tax_type == 'intra' else 'Inter-state (IGST)' }}</p>
   <table class="paper-table"><thead><tr><th>Description</th><th>HSN/SAC</th><th>Qty</th><th>Unit</th><th>Rate</th><th>Taxable amount</th></tr></thead><tbody>{% for item in invoice['items'] %}<tr><td>{{ item.description }}</td><td>{{ item.hsn }}</td><td>{{ item.quantity }}</td><td>{{ item.unit }}</td><td>₹{{ '{:,.2f}'.format(item.rate) }}</td><td>₹{{ '{:,.2f}'.format(item.taxable) }}</td></tr>{% endfor %}</tbody></table>
