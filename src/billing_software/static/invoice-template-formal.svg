@@ -10,4 +10,3 @@
   <path d="M30 325h256" stroke="#444" stroke-width=".6"/><text x="204" y="320" font-family="Arial" font-size="5" fill="#333">Taxable · · ·  GST · · ·</text><text x="204" y="339" font-family="Arial" font-size="8" font-weight="700" fill="#222">Grand total · · ·</text><text x="18" y="351" font-family="Arial" font-size="5" font-weight="700" fill="#333">Amount in words · · ·</text>
   <rect x="14" y="360" width="272" height="19" fill="none" stroke="#444" stroke-width=".6"/><text x="18" y="372" font-family="Arial" font-size="4.8" font-weight="700" fill="#333">BANK DETAILS · · ·</text><text x="18" y="393" font-family="Arial" font-size="4.8" font-weight="700" fill="#333">TERMS &amp; CONDITIONS · · ·</text><text x="282" y="409" text-anchor="end" font-family="Arial" font-size="4.8" fill="#555">Authorized Signatory</text>
 </svg>
-
