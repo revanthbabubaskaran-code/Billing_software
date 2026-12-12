@@ -748,8 +748,8 @@ def finalize():
         number = request.form.get("invoice_number", "").strip()
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,39}", number):
             raise ValueError("Enter a bill number using letters, numbers, dots, underscores, or hyphens (up to 40 characters).")
-        if not customer["name"] or not customer["address"]:
-            raise ValueError("Customer name and address are required.")
+        if not customer["name"]:
+            raise ValueError("Customer name is required.")
         date.fromisoformat(invoice_date)
         save_stage = "calculating bill totals"
         items, totals = totals_for(json.loads(request.form.get("items", "[]")), tax_type, request.form.get("roundoff", 0))
