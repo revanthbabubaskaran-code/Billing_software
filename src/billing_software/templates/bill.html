@@ -3,7 +3,7 @@
 {% block content %}
 <header class="topbar no-print">
   <div><div class="eyebrow">FINALIZED TAX INVOICE</div><h1>{{ invoice.number }}</h1><p class="muted">Saved to {{ invoice.pdf_path }}</p></div>
-  <div class="actions"><a class="button button-quiet" href="/">Back to overview</a><a class="button button-quiet" href="/bill/record/{{ invoice.id }}/pdf" target="_blank">Open PDF</a><button class="button button-primary" onclick="window.print()">Print bill</button></div>
+  <div class="actions">{% if invoice.can_edit %}<a class="button button-quiet" href="{{ url_for('edit_bill_form', record_id=invoice.id) }}">Edit bill</a>{% endif %}<a class="button button-quiet" href="/">Back to overview</a><a class="button button-quiet" href="/bill/record/{{ invoice.id }}/pdf" target="_blank">Open PDF</a><button class="button button-primary" onclick="window.print()">Print bill</button></div>
 </header>
 {% if invoice.can_cancel %}<form class="paper-cancel-button no-print" method="post" action="/bill/record/{{ invoice.id }}/cancel" onsubmit="return confirm('Cancel this saved bill? The saved PDF will be replaced with a cancelled copy.')"><button class="button button-quiet" type="submit">Cancel this bill</button></form>{% endif %}
 <form class="paper-delete-button no-print" method="post" action="/bill/record/{{ invoice.id }}/delete" onsubmit="return confirm('Remove this bill from the app? The saved PDF copy will remain in its folder, and the bill number will not be reused.')"><button class="button button-quiet" type="submit">Delete bill from software</button></form>
@@ -69,5 +69,3 @@
 </style>
 <script>(()=>{const fit=()=>{const title=document.querySelector(".paper-company-identity h2"),details=document.querySelector(".paper-company-identity p");if(title&&details){details.style.width=Math.min(title.getBoundingClientRect().width,title.parentElement.clientWidth)+"px"}};addEventListener("load",fit);addEventListener("beforeprint",fit);})();</script>
 {% endblock %}
-
-
