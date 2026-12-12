@@ -178,7 +178,7 @@ def totals_for(items, tax_type="intra", roundoff=0):
     for item in items:
         name = capitalize_item_description(item.get("description", ""))
         qty, rate, gst = float(item.get("quantity", 0)), money(item.get("rate")), float(item.get("gst", 0))
-        hsn, unit = str(item.get("hsn", "")).strip(), str(item.get("unit", "")).strip()
+        hsn, unit = str(item.get("hsn", "")).strip(), str(item.get("unit", "")).strip() or "Pcs."
         if not name or qty <= 0 or rate < 0 or gst not in (0, 5, 18):
             raise ValueError("Enter a description, quantity above zero, valid rate, and GST of 0%, 5%, or 18% for every item.")
         line_base = money(qty * rate)
